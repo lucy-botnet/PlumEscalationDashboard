@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/seed.js && next dev",
-    "build": "node scripts/seed.js && next build",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
     "seed": "node scripts/seed.js"
   },
