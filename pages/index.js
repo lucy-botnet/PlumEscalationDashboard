@@ -6,7 +6,7 @@ import OwnershipView from '../components/OwnershipView';
 import InsightsView from '../components/InsightsView';
 
 const TABS = ['Focus', 'Insights', 'Ownership'];
-const REFRESH_INTERVAL = 30000; // 30 seconds
+const REFRESH_INTERVAL = 30000;
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
@@ -47,6 +47,14 @@ export default function Dashboard() {
 
   const displayedEscalations = showAll ? data?.escalations : data?.top8;
 
+  // Derived KPIs
+  const kpis = data ? {
+    critical: data.health?.high_total || 0,
+    blocked:  data.health?.blocked_total || 0,
+    unassigned: (data.escalations || []).filter((e) => !e.assigned_to).length,
+    inProgress: (data.escalations || []).filter((e) => e.status === 'In Progress').length,
+  } : null;
+
   return (
     <>
       <Head>
@@ -56,33 +64,33 @@ export default function Dashboard() {
       </Head>
 
       <div className="min-h-screen bg-gray-950 flex flex-col">
-        {/* Health Strip */}
+        {/* Health strip */}
         <HealthStrip health={data?.health} lastUpdated={lastUpdated} />
 
         {/* Header */}
-        <header className="bg-gray-900/80 backdrop-blur-sm border-b border-gray-800 sticky top-0 z-20">
-          <div className="max-w-screen-2xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
-            {/* Logo + title */}
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-plum-600 flex items-center justify-center">
+        <header className="bg-gray-900/90 backdrop-blur-sm border-b border-gray-800 sticky top-0 z-20">
+          <div className="max-w-screen-2xl mx-auto px-5 py-3 flex items-center justify-between gap-4">
+            {/* Logo */}
+            <div className="flex items-center gap-3 flex-shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-plum-600 flex items-center justify-center shadow-lg shadow-plum-900/50">
                 <span className="text-white text-sm font-black">P</span>
               </div>
               <div>
-                <h1 className="text-base font-black text-white leading-none">Plum Escalation</h1>
-                <p className="text-xs text-gray-500 leading-none mt-0.5">SVP Dashboard</p>
+                <h1 className="text-sm font-black text-white leading-none tracking-tight">Plum Escalation</h1>
+                <p className="text-[11px] text-gray-500 leading-none mt-0.5">SVP Dashboard</p>
               </div>
             </div>
 
             {/* Tabs */}
-            <nav className="flex bg-gray-800 rounded-lg p-1 gap-1">
+            <nav className="flex bg-gray-800/80 rounded-lg p-1 gap-0.5">
               {TABS.map((tab) => (
                 <button
                   key={tab}
                   onClick={() => setActiveTab(tab)}
                   className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-all duration-150 ${
                     activeTab === tab
-                      ? 'bg-plum-600 text-white shadow'
-                      : 'text-gray-400 hover:text-gray-200'
+                      ? 'bg-plum-600 text-white shadow-sm'
+                      : 'text-gray-400 hover:text-gray-200 hover:bg-gray-700/50'
                   }`}
                 >
                   {tab}
@@ -90,25 +98,16 @@ export default function Dashboard() {
               ))}
             </nav>
 
-            {/* Refresh */}
-            <div className="flex items-center gap-3">
+            {/* Right: refresh + live indicator */}
+            <div className="flex items-center gap-4 flex-shrink-0">
               <button
                 onClick={() => fetchData(true)}
                 disabled={refreshing}
-                className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors disabled:opacity-50"
+                className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors disabled:opacity-40"
               >
-                <svg
-                  className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`}
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                  />
+                <svg className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                 </svg>
                 {refreshing ? 'Refreshing…' : 'Refresh'}
               </button>
@@ -120,8 +119,48 @@ export default function Dashboard() {
           </div>
         </header>
 
+        {/* KPI bar */}
+        {kpis && (
+          <div className="bg-gray-900/60 border-b border-gray-800/60">
+            <div className="max-w-screen-2xl mx-auto px-5 py-3 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <KpiTile
+                label="Critical"
+                value={kpis.critical}
+                subLabel="high priority"
+                valueColor={kpis.critical > 0 ? 'text-red-400' : 'text-gray-400'}
+                bg={kpis.critical > 0 ? 'bg-red-500/8 border-red-800/30' : 'bg-gray-800/40 border-gray-700/30'}
+                icon="🔥"
+              />
+              <KpiTile
+                label="Blocked"
+                value={kpis.blocked}
+                subLabel="need unblocking"
+                valueColor={kpis.blocked > 0 ? 'text-orange-400' : 'text-gray-400'}
+                bg={kpis.blocked > 0 ? 'bg-orange-500/8 border-orange-800/30' : 'bg-gray-800/40 border-gray-700/30'}
+                icon="🚫"
+              />
+              <KpiTile
+                label="Unassigned"
+                value={kpis.unassigned}
+                subLabel="no AM owner"
+                valueColor={kpis.unassigned > 0 ? 'text-amber-400' : 'text-gray-400'}
+                bg={kpis.unassigned > 0 ? 'bg-amber-500/8 border-amber-800/30' : 'bg-gray-800/40 border-gray-700/30'}
+                icon="👤"
+              />
+              <KpiTile
+                label="In Progress"
+                value={kpis.inProgress}
+                subLabel="being handled"
+                valueColor="text-blue-400"
+                bg="bg-blue-500/8 border-blue-800/30"
+                icon="⚡"
+              />
+            </div>
+          </div>
+        )}
+
         {/* Main content */}
-        <main className="flex-1 max-w-screen-2xl mx-auto w-full px-4 py-6">
+        <main className="flex-1 max-w-screen-2xl mx-auto w-full px-5 py-6">
           {loading && (
             <div className="flex items-center justify-center h-64">
               <div className="flex flex-col items-center gap-3">
@@ -132,12 +171,12 @@ export default function Dashboard() {
           )}
 
           {error && (
-            <div className="bg-red-900/20 border border-red-700/40 rounded-xl p-6 text-center">
+            <div className="bg-red-900/20 border border-red-700/30 rounded-xl p-6 text-center">
               <p className="text-red-400 font-semibold">Failed to load data</p>
               <p className="text-gray-500 text-sm mt-1">{error}</p>
               <button
                 onClick={() => fetchData()}
-                className="mt-3 text-sm px-4 py-2 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30 transition-colors"
+                className="mt-3 text-sm px-4 py-2 rounded-lg bg-red-500/15 text-red-300 hover:bg-red-500/25 transition-colors border border-red-500/20"
               >
                 Retry
               </button>
@@ -146,12 +185,11 @@ export default function Dashboard() {
 
           {!loading && !error && data && (
             <>
-              {/* FOCUS TAB */}
               {activeTab === 'Focus' && (
                 <div>
                   <div className="flex items-center justify-between mb-5">
                     <div>
-                      <h2 className="text-lg font-black text-white">
+                      <h2 className="text-base font-black text-white">
                         {showAll ? 'All Escalations' : 'Top 8 Escalations'}
                       </h2>
                       <p className="text-xs text-gray-500 mt-0.5">
@@ -163,7 +201,7 @@ export default function Dashboard() {
                       {(data.escalations?.length || 0) > 8 && (
                         <button
                           onClick={() => setShowAll((v) => !v)}
-                          className="text-xs px-3 py-1.5 rounded bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700 transition-colors"
+                          className="text-xs px-3 py-1.5 rounded-lg bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700 transition-colors"
                         >
                           {showAll ? 'Show Top 8' : `Show All (${data.escalations.length})`}
                         </button>
@@ -188,22 +226,20 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {/* INSIGHTS TAB */}
               {activeTab === 'Insights' && (
                 <div>
                   <div className="mb-5">
-                    <h2 className="text-lg font-black text-white">Insights</h2>
+                    <h2 className="text-base font-black text-white">Insights</h2>
                     <p className="text-xs text-gray-500 mt-0.5">Score distribution, risk flags, and action breakdown</p>
                   </div>
                   <InsightsView insights={data.insights} escalations={data.escalations} />
                 </div>
               )}
 
-              {/* OWNERSHIP TAB */}
               {activeTab === 'Ownership' && (
                 <div>
                   <div className="mb-5">
-                    <h2 className="text-lg font-black text-white">Ownership</h2>
+                    <h2 className="text-base font-black text-white">Ownership</h2>
                     <p className="text-xs text-gray-500 mt-0.5">AM workloads, blocked items, and coverage gaps</p>
                   </div>
                   <OwnershipView ownership={data.ownership} escalations={data.escalations} />
@@ -213,8 +249,7 @@ export default function Dashboard() {
           )}
         </main>
 
-        {/* Footer */}
-        <footer className="border-t border-gray-800 py-3 text-center">
+        <footer className="border-t border-gray-800/60 py-4 text-center">
           <p className="text-xs text-gray-600">
             Plum Insurance · Escalation Intelligence Platform · Powered by Claude AI
           </p>
@@ -224,21 +259,27 @@ export default function Dashboard() {
   );
 }
 
+function KpiTile({ label, value, subLabel, valueColor, bg, icon }) {
+  return (
+    <div className={`rounded-xl border px-4 py-3 flex items-center gap-3 ${bg}`}>
+      <span className="text-xl">{icon}</span>
+      <div>
+        <div className="flex items-baseline gap-1.5">
+          <span className={`text-2xl font-black leading-none tabular-nums ${valueColor}`}>{value}</span>
+          <span className="text-xs text-gray-500">{subLabel}</span>
+        </div>
+        <p className="text-xs text-gray-400 font-medium mt-0.5">{label}</p>
+      </div>
+    </div>
+  );
+}
+
 function PriorityLegend() {
   return (
     <div className="hidden sm:flex items-center gap-3 text-xs text-gray-500">
-      <div className="flex items-center gap-1.5">
-        <div className="w-2 h-2 rounded-full bg-red-500" />
-        High ≥70
-      </div>
-      <div className="flex items-center gap-1.5">
-        <div className="w-2 h-2 rounded-full bg-amber-500" />
-        Med 45–69
-      </div>
-      <div className="flex items-center gap-1.5">
-        <div className="w-2 h-2 rounded-full bg-emerald-500" />
-        Low &lt;45
-      </div>
+      <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-red-500" />High ≥70</div>
+      <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-amber-500" />Med 45–69</div>
+      <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-emerald-500" />Low &lt;45</div>
     </div>
   );
 }
@@ -246,10 +287,10 @@ function PriorityLegend() {
 function EmptyState({ message }) {
   return (
     <div className="flex flex-col items-center justify-center h-64 text-center">
-      <div className="w-12 h-12 rounded-full bg-gray-800 flex items-center justify-center mb-4">
-        <span className="text-2xl">📋</span>
+      <div className="w-14 h-14 rounded-2xl bg-gray-800 flex items-center justify-center mb-4">
+        <span className="text-3xl">📋</span>
       </div>
-      <p className="text-gray-400 font-medium">No escalations found</p>
+      <p className="text-gray-400 font-semibold">No escalations found</p>
       <p className="text-gray-600 text-sm mt-1">{message}</p>
     </div>
   );
